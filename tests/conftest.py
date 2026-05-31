@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../services/api"))
 from database import Base, get_db
 from main import app
 
+# Set TEST_DATABASE_URL env var to override. Default assumes docker-compose db service on localhost.
 TEST_DB_URL = os.environ.get(
     "TEST_DATABASE_URL",
     "postgresql://priceintel:priceintel@localhost:5432/priceintel_test"
@@ -16,7 +17,7 @@ TEST_DB_URL = os.environ.get(
 
 @pytest.fixture(scope="session")
 def db_engine():
-    engine = create_engine(TEST_DB_URL)
+    engine = create_engine(TEST_DB_URL, pool_pre_ping=True)
     with engine.connect() as conn:
         conn.execute(text('CREATE EXTENSION IF NOT EXISTS "pgcrypto"'))
         conn.commit()
