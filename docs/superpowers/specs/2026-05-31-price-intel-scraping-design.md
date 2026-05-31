@@ -92,9 +92,9 @@ Configuración de cada tienda scrapeada.
 | id | UUID PK | Identificador |
 | name | TEXT | Nombre (Nike, Adidas…) |
 | base_url | TEXT | URL base de la tienda |
-| scraper_module | TEXT | Nombre del módulo Python |
+| scraper_module | TEXT | Ruta de módulo Python, e.g. `scrapers.nike`. El scheduler lo carga vía `importlib.import_module()`. |
 | use_proxy | BOOLEAN | Si requiere proxy Decodo |
-| scrape_interval_min | INT | Intervalo en minutos entre scrapes |
+| scrape_interval_min | INT | Intervalo en minutos para scraping de categorías. Los productos en watchlist siempre se scrapean cada 60 min independientemente de este valor. |
 | active | BOOLEAN | Si está habilitado |
 
 ### Tabla: `products`
@@ -106,7 +106,7 @@ Cada producto rastreado con su precio actual.
 | store_id | UUID FK | Referencia a stores |
 | name | TEXT | Nombre del producto |
 | url | TEXT | URL del producto |
-| sku | TEXT | SKU único de la tienda |
+| sku | TEXT | SKU único de la tienda. **Constraint único:** `UNIQUE(store_id, sku)`. Scrapers usan `INSERT ... ON CONFLICT (store_id, sku) DO UPDATE` para evitar duplicados. |
 | category | TEXT | Categoría (tenis, ropa, etc.) |
 | image_url | TEXT | URL de imagen |
 | current_price | NUMERIC | Precio actual |
@@ -130,6 +130,10 @@ Registro inmutable de cada cambio de precio. Alimenta las gráficas.
 
 **Índice:** `(product_id, scraped_at DESC)` para queries de historial.
 
+**Estrategia de escritura:** Se inserta una fila solo cuando `price` o `in_stock` difiere del registro más reciente para ese producto. Esto evita duplicados y controla el crecimiento de la tabla.
+
+**Retención de datos:** Un job nocturno de APScheduler elimina filas con `scraped_at < NOW() - INTERVAL '90 days'`. Esto mantiene la tabla en un tamaño manejable en el VPS.
+
 ### Tabla: `watchlist`
 Productos que el usuario monitorea activamente con umbrales de alerta.
 
@@ -137,11 +141,15 @@ Productos que el usuario monitorea activamente con umbrales de alerta.
 |-------|------|-------------|
 | id | UUID PK | Identificador |
 | product_id | UUID FK | Referencia a products |
-| target_price | NUMERIC | Precio objetivo (alerta si baja a este) |
-| alert_on_drop_pct | NUMERIC | % de bajada para activar alerta |
+| target_price | NUMERIC | Precio objetivo (alerta si precio cae a este valor o menos) |
+| alert_on_drop_pct | NUMERIC | % de bajada desde el último precio para activar alerta |
 | alert_on_historic_low | BOOLEAN | Alertar si es mínimo histórico |
 | active | BOOLEAN | Si está activo |
 | created_at | TIMESTAMP | Fecha de creación |
+
+**Constraint:** `UNIQUE(product_id)` — herramienta de un solo usuario, un watchlist entry por producto.
+
+**Lógica de alerta:** `target_price` y `alert_on_drop_pct` son condiciones independientes. Cualquiera de las dos activa una alerta. Ambas pueden estar activas simultáneamente.
 
 ### Tabla: `coupons`
 Cupones y códigos de descuento encontrados.
@@ -156,7 +164,7 @@ Cupones y códigos de descuento encontrados.
 | discount_value | NUMERIC | Valor del descuento |
 | min_order | NUMERIC | Monto mínimo de compra |
 | expires_at | TIMESTAMP | Fecha de expiración |
-| verified | BOOLEAN | Si fue verificado manualmente |
+| verified | BOOLEAN | Si fue verificado manualmente. En v1 se actualiza vía SQL directo; no hay UI para esto. |
 | found_at | TIMESTAMP | Cuándo fue encontrado |
 
 ### Tabla: `alerts_log`
@@ -166,8 +174,8 @@ Historial de todas las alertas enviadas.
 |-------|------|-------------|
 | id | UUID PK | Identificador |
 | type | TEXT | `price_drop`, `coupon`, `historic_low` |
-| product_id | UUID FK | Referencia a products (nullable) |
-| coupon_id | UUID FK | Referencia a coupons (nullable) |
+| product_id | UUID FK | Referencia a products. NULL cuando `type = 'coupon'` sin producto específico. Requerido cuando `type = 'price_drop'` o `'historic_low'`. |
+| coupon_id | UUID FK | Referencia a coupons. NULL cuando `type != 'coupon'`. |
 | message | TEXT | Texto del mensaje enviado |
 | sent_via | TEXT | Canal (telegram) |
 | sent_at | TIMESTAMP | Cuándo se envió |
@@ -178,7 +186,9 @@ Historial de todas las alertas enviadas.
 
 ### Arquitectura de plugins
 
-Cada tienda tiene un archivo Python en `scrapers/`. Todos heredan de `BaseScraper`:
+Cada tienda tiene un archivo Python en `scrapers/`. Todos heredan de `BaseScraper`. Los jobs de APScheduler corren en un `ThreadPoolExecutor` con `max_workers=3` para no bloquear el event loop de FastAPI (requerido porque Playwright usa subprocesos síncronos).
+
+**RetailMeNot y fuentes solo de cupones:** Implementan únicamente `scrape_coupons()`. Los métodos `scrape_product()` y `scrape_category()` retornan lista vacía. Su row en `stores` existe solo para asociar cupones; nunca tendrá productos referenciándola.
 
 ```python
 # scrapers/base.py
@@ -224,6 +234,18 @@ class BaseScraper:
 ---
 
 ## Dashboard (Next.js)
+
+### Autenticación
+
+El dashboard es de uso personal y no tiene sistema de cuentas. Se protege con **HTTP Basic Auth en Nginx** (usuario/contraseña definidos en `.env`). Nginx rechaza requests sin credenciales antes de llegar al Next.js server.
+
+### Routing de Nginx
+
+| Origen | Destino interno | Notas |
+|--------|----------------|-------|
+| `/*` | `localhost:3000` (Next.js) | Dashboard principal |
+| `/api/*` | `localhost:8000` (FastAPI) | Proxy de API |
+| TLS | Certbot / Let's Encrypt | Certificado automático con dominio propio |
 
 ### Páginas
 
