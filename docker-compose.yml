@@ -2,9 +2,9 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: priceintel
-      POSTGRES_USER: priceintel
-      POSTGRES_PASSWORD: priceintel
+      POSTGRES_DB: ${POSTGRES_DB:-priceintel}
+      POSTGRES_USER: ${POSTGRES_USER:-priceintel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-priceintel}
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/schema.sql:/docker-entrypoint-initdb.d/schema.sql
@@ -21,12 +21,12 @@ services:
         condition: service_healthy
     ports:
       - "8000:8000"
-    volumes:
-      - ./services/api:/app
 
   dashboard:
     build: ./services/dashboard
     env_file: .env
+    depends_on:
+      - api
     ports:
       - "3000:3000"
 
