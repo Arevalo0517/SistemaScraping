@@ -28,11 +28,17 @@ def db_engine():
 
 @pytest.fixture
 def db(db_engine):
-    TestingSession = sessionmaker(bind=db_engine)
+    connection = db_engine.connect()
+    transaction = connection.begin()
+    TestingSession = sessionmaker(bind=connection)
     session = TestingSession()
+    session.begin_nested()  # savepoint — inner commits stay local
+
     yield session
-    session.rollback()
+
     session.close()
+    transaction.rollback()
+    connection.close()
 
 @pytest.fixture
 def client(db):
