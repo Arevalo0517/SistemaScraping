@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
+
 from routes.products import router as products_router
 from routes.watchlist import router as watchlist_router
 from routes.coupons import router as coupons_router
@@ -9,8 +10,18 @@ from routes.stats import router as stats_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Scheduler starts here in Phase 5
+    from database import SessionLocal
+    from scheduler import start_scheduler, stop_scheduler
+    db = SessionLocal()
+    try:
+        start_scheduler(db)
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).warning("Scheduler start failed (no stores seeded?): %s", e)
+    finally:
+        db.close()
     yield
+    stop_scheduler()
 
 
 app = FastAPI(title="PriceIntel API", lifespan=lifespan)
