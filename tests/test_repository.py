@@ -96,3 +96,12 @@ def test_discount_pct_stored_correctly(db):
     history = db.query(PriceHistory).filter_by(product_id=product.id).first()
     assert history.discount_pct is not None
     assert float(history.discount_pct) > 0
+
+def test_price_history_written_when_only_stock_changes_no_prior_row(db):
+    """First scrape with in_stock=False should still write a history row."""
+    store = make_store(db)
+    product = upsert_product(db, store_id=str(store.id), scraped=make_scraped(price=100.0, in_stock=False))
+    # No prior row — stock_changed should not block the write
+    changed = record_price_if_changed(db, product, make_scraped(price=100.0, in_stock=False))
+    assert changed is True
+    assert db.query(PriceHistory).filter_by(product_id=product.id).count() == 1

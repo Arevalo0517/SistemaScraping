@@ -62,7 +62,7 @@ def record_price_if_changed(
     )
 
     price_changed = last is None or float(last.price) != float(scraped.current_price)
-    stock_changed = last is not None and last.in_stock != scraped.in_stock
+    stock_changed = last is None or last.in_stock != scraped.in_stock
 
     if not (price_changed or stock_changed):
         return False
