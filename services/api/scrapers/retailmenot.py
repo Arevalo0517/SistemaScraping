@@ -24,6 +24,7 @@ class RetailMeNotScraper(BaseScraper):
     store_name = "RetailMeNot"
     use_playwright = False
     use_proxy = False
+    default_category_urls: list[str] = []  # coupon-only: no category URLs
 
     def scrape_category(self, url: str) -> list[ScrapedProduct]:
         # Coupon-only source: no products

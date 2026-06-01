@@ -102,6 +102,8 @@ def _run_watchlist_scrape() -> None:
                         send_message(format_alert_message(event))
             except Exception as e:
                 logger.error("Watchlist scrape failed for product %s: %s", item.product_id, e)
+    except Exception as e:
+        logger.error("Watchlist scrape job failed: %s", e)
     finally:
         db.close()
 
@@ -127,15 +129,27 @@ def start_scheduler(db: Session) -> None:
     """Register all jobs and start the scheduler. Called from FastAPI lifespan."""
     stores = db.query(Store).filter(Store.active == True).all()
     for store in stores:
-        _scheduler.add_job(
-            _run_category_scrape,
-            "interval",
-            minutes=store.scrape_interval_min,
-            args=[str(store.id), store.scraper_module, []],
-            id=f"category_{store.id}",
-            replace_existing=True,
-        )
-        logger.info("Scheduled category scrape for %s every %d min", store.name, store.scrape_interval_min)
+        try:
+            scraper = _get_scraper(store.scraper_module)
+            urls = scraper.default_category_urls
+        except Exception:
+            urls = []
+
+        if urls:  # Only schedule if there are URLs to scrape
+            _scheduler.add_job(
+                _run_category_scrape,
+                "interval",
+                minutes=store.scrape_interval_min,
+                args=[str(store.id), store.scraper_module, urls],
+                id=f"category_{store.id}",
+                replace_existing=True,
+            )
+            logger.info(
+                "Scheduled category scrape for %s every %d min (%d URLs)",
+                store.name, store.scrape_interval_min, len(urls)
+            )
+        else:
+            logger.info("Skipped category schedule for %s (no URLs)", store.name)
 
     _scheduler.add_job(
         _run_watchlist_scrape,

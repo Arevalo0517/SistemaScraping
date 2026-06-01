@@ -10,6 +10,9 @@ class UnderArmourScraper(BaseScraper):
     store_name = "Under Armour"
     use_playwright = False
     use_proxy = False
+    default_category_urls: list[str] = [
+        "https://www.underarmour.com/en-us/c/sale/",
+    ]
     _base_url = "https://www.underarmour.com"
 
     def _fetch(self, url: str) -> BeautifulSoup:

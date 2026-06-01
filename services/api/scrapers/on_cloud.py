@@ -10,6 +10,9 @@ class OnCloudScraper(BaseScraper):
     store_name = "On Cloud"
     use_playwright = False
     use_proxy = False
+    default_category_urls: list[str] = [
+        "https://www.on-running.com/en-us/sale",
+    ]
     _base_url = "https://www.on-running.com"
 
     def _fetch(self, url: str) -> BeautifulSoup:

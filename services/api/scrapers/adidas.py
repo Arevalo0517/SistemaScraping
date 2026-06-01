@@ -9,6 +9,11 @@ class AdidasScraper(BaseScraper):
     store_name = "Adidas"
     use_playwright = True
     use_proxy = True
+    default_category_urls: list[str] = [
+        "https://www.adidas.com/us/sale",
+        "https://www.adidas.com/us/men-sale",
+        "https://www.adidas.com/us/women-sale",
+    ]
 
     def scrape_category(self, url: str) -> list[ScrapedProduct]:
         def run() -> list[ScrapedProduct]:

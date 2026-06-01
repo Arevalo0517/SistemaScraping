@@ -10,6 +10,10 @@ class NewBalanceScraper(BaseScraper):
     store_name = "New Balance"
     use_playwright = False
     use_proxy = False
+    default_category_urls: list[str] = [
+        "https://www.newbalance.com/sale/",
+        "https://www.newbalance.com/on-sale/",
+    ]
     _base_url = "https://www.newbalance.com"
 
     def _fetch(self, url: str) -> BeautifulSoup:

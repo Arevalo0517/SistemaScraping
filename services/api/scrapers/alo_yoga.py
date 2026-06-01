@@ -10,6 +10,11 @@ class AloYogaScraper(BaseScraper):
     store_name = "Alo Yoga"
     use_playwright = False
     use_proxy = False
+    default_category_urls: list[str] = [
+        "https://www.aloyoga.com/collections/sale",
+        "https://www.aloyoga.com/collections/womens-sale",
+        "https://www.aloyoga.com/collections/mens-sale",
+    ]
     _base_url = "https://www.aloyoga.com"
 
     def _fetch(self, url: str) -> BeautifulSoup:

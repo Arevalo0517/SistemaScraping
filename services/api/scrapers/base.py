@@ -36,6 +36,7 @@ class BaseScraper:
     store_name: str = ""
     use_playwright: bool = False
     use_proxy: bool = False
+    default_category_urls: list[str] = []
 
     def scrape_category(self, url: str) -> list[ScrapedProduct]:
         return []

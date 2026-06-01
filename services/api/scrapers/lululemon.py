@@ -9,6 +9,10 @@ class LululemonScraper(BaseScraper):
     store_name = "Lululemon"
     use_playwright = True
     use_proxy = True
+    default_category_urls: list[str] = [
+        "https://www.lululemon.com/en-us/c/sale",
+        "https://www.lululemon.com/en-us/c/mens-sale",
+    ]
 
     def scrape_category(self, url: str) -> list[ScrapedProduct]:
         def run() -> list[ScrapedProduct]:
